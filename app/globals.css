@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0d1117;
+  --raised: #161b22;
+  --border: #30363d;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --blue: #3b82f6;
+  --orange: #ff6b35;
+}
+
+body {
+  color: var(--text);
+  background: radial-gradient(1200px 600px at 10% -10%, rgba(59, 130, 246, 0.12), transparent),
+    radial-gradient(900px 500px at 90% 0%, rgba(255, 107, 53, 0.08), transparent),
+    var(--bg);
+  min-height: 100vh;
+}
+
+@layer utilities {
+  .card-border {
+    @apply border border-surface-border rounded-xl bg-surface-raised/80 backdrop-blur-sm shadow-lg shadow-black/40;
+  }
+}
