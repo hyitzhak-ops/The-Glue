@@ -3,25 +3,46 @@
 @tailwind utilities;
 
 :root {
-  --bg: #0d1117;
-  --raised: #161b22;
-  --border: #30363d;
-  --text: #e6edf3;
-  --muted: #8b949e;
-  --blue: #3b82f6;
-  --orange: #ff6b35;
+  --text: #0a0a0a;
+  --muted: #64748b;
+  --royal: #2563eb;
+  --violet: #7c3aed;
+  --peach: #fb923c;
 }
 
 body {
   color: var(--text);
-  background: radial-gradient(1200px 600px at 10% -10%, rgba(59, 130, 246, 0.12), transparent),
-    radial-gradient(900px 500px at 90% 0%, rgba(255, 107, 53, 0.08), transparent),
-    var(--bg);
+  /* Sky → periwinkle / lavender (reference palette) */
+  background-color: #dbeafe;
+  background-image: linear-gradient(
+    135deg,
+    #dbeafe 0%,
+    #e0e7ff 42%,
+    #ede9fe 72%,
+    #f5f3ff 100%
+  );
+  background-attachment: fixed;
   min-height: 100vh;
 }
 
 @layer utilities {
-  .card-border {
-    @apply border border-surface-border rounded-xl bg-surface-raised/80 backdrop-blur-sm shadow-lg shadow-black/40;
+  /* Soft elevated surface — clay / soft-3D feel */
+  .clay-surface {
+    @apply rounded-[1.35rem] border border-white/80 bg-white/85 shadow-[0_12px_40px_-16px_rgba(99,102,241,0.2),0_8px_24px_-12px_rgba(15,23,42,0.08)] backdrop-blur-xl;
+  }
+  .clay-inset {
+    @apply rounded-2xl border border-slate-200/60 bg-slate-50/80 shadow-[inset_0_2px_8px_rgba(148,163,184,0.12)];
+  }
+  .input-soft {
+    @apply rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-violet-300 focus:outline-none focus:ring-4 focus:ring-violet-200/45;
+  }
+  .section-title {
+    @apply text-xl font-semibold tracking-tight text-slate-900;
+  }
+  .section-desc {
+    @apply mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-500;
+  }
+  .label-upper {
+    @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400;
   }
 }

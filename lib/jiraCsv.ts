@@ -64,57 +64,27 @@ function findColumnIndex(headers: string[], names: string[]): number {
   return -1;
 }
 
-/** Status values treated as finished (Jira + common variants). */
-const DONE_STATUS = new Set(
-  [
-    "done",
-    "closed",
-    "resolved",
-    "cancelled",
-    "canceled",
-    "complete",
-    "completed",
-    "released",
-    "obsolete",
-    "duplicate",
-    "won't do",
-    "wont do",
-    "won't fix",
-    "wont fix",
-  ].map((s) => s.toLowerCase())
-);
-
-function isDoneStatus(status: string): boolean {
-  const s = status.trim().toLowerCase();
-  if (!s) return false;
-  return DONE_STATUS.has(s);
-}
-
-/** Jira "Status Category" (To Do / In Progress / Done) — only Done counts as finished. */
-function isDoneCategory(category: string): boolean {
-  return category.trim().toLowerCase() === "done";
-}
-
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]*-\d+$/i;
 
-export type JiraCsvOpenStats = {
-  /** Rows with a valid issue key and a non-done status */
-  nonDoneCount: number;
-  /** True if we found a Status column and at least one data row */
+export type JiraCsvIssueStats = {
+  /** All issue rows in the export (every status: Done, In Progress, Blocked, etc.) */
+  issueCount: number;
+  /** True if we found a Status (or Status Category) column and at least one data row */
   parsed: boolean;
 };
 
 /**
- * Counts non-done issues from a Jira "Export CSV" (Issue Navigator / board export).
+ * Counts all issues from a Jira "Export CSV" (Issue Navigator / board export).
+ * Includes Done / Closed / etc. — full sprint picture for KPIs and analysis.
  */
-export function countOpenIssuesFromJiraCsv(csvText: string): JiraCsvOpenStats {
+export function countIssuesFromJiraCsv(csvText: string): JiraCsvIssueStats {
   const trimmed = csvText.trim();
   if (!trimmed) {
-    return { nonDoneCount: 0, parsed: false };
+    return { issueCount: 0, parsed: false };
   }
   const rows = parseCsv(trimmed);
   if (rows.length < 2) {
-    return { nonDoneCount: 0, parsed: false };
+    return { issueCount: 0, parsed: false };
   }
   const header = rows[0].map((h) => h.trim());
   const statusIdx = findColumnIndex(header, ["Status", "status"]);
@@ -123,12 +93,11 @@ export function countOpenIssuesFromJiraCsv(csvText: string): JiraCsvOpenStats {
 
   const useCategory = statusIdx < 0 && categoryIdx >= 0;
   if (statusIdx < 0 && !useCategory) {
-    return { nonDoneCount: 0, parsed: false };
+    return { issueCount: 0, parsed: false };
   }
 
   const idx = useCategory ? categoryIdx : statusIdx;
-  let nonDoneCount = 0;
-  let dataRows = 0;
+  let issueCount = 0;
 
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
@@ -142,18 +111,11 @@ export function countOpenIssuesFromJiraCsv(csvText: string): JiraCsvOpenStats {
       if (!ISSUE_KEY_RE.test(key)) continue;
     }
 
-    dataRows++;
-    if (useCategory) {
-      if (!isDoneCategory(raw)) {
-        nonDoneCount++;
-      }
-    } else if (!isDoneStatus(raw)) {
-      nonDoneCount++;
-    }
+    issueCount++;
   }
 
   return {
-    nonDoneCount,
-    parsed: dataRows > 0,
+    issueCount,
+    parsed: issueCount > 0,
   };
 }

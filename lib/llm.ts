@@ -70,7 +70,11 @@ function hasLlm(): boolean {
 export { hasLlm };
 
 export async function generateSprintInsightsFromCsv(csvText: string): Promise<SprintInsights> {
-  const prompt = `You are an engineering manager coach. The user exported a Jira CSV (issues / board export). Analyze it and return ONLY valid JSON with these exact keys:
+  const prompt = `You are an engineering manager coach. The user exported a Jira CSV (issues / board export). The CSV includes ALL workflow states: Done, In Progress, Blocked, Review, To Do, etc. Do NOT ignore Done items — completion rate and throughput are essential.
+
+For "sprintHealthPercent" (0–100), weigh the full picture holistically: share of work completed (Done / closed), items still in progress, blocked or at risk, carry-over, and scope. A sprint with many items Done and few blockers should score higher than one with many stuck items, even if some work remains open.
+
+Analyze status distribution, bottlenecks, and flow. Return ONLY valid JSON with these exact keys:
 {
   "sprintHealthPercent": <number 0-100 — overall sprint health>,
   "criticalBottlenecks": "<paragraph: main bottlenecks and why>",

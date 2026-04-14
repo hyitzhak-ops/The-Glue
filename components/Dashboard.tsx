@@ -1,29 +1,45 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { useCallback, useState } from "react";
 import CsvDropZone from "@/components/CsvDropZone";
-import { countOpenIssuesFromJiraCsv } from "@/lib/jiraCsv";
+import { countIssuesFromJiraCsv } from "@/lib/jiraCsv";
 import type { ManualTicket, SprintInsights, SlackAnalysis, TeamMember, TicketStatus } from "@/lib/types";
 import { useEccStorage } from "@/lib/useEccStorage";
 
-function KpiCard({
+/** Single clean block: white clay card + typography only (no colored chrome). */
+function SoftSection({
   title,
-  value,
-  sub,
-  accent,
+  description,
+  action,
+  children,
 }: {
   title: string;
-  value: string;
-  sub?: string;
-  accent: "blue" | "orange";
+  description: string;
+  action?: ReactNode;
+  children: ReactNode;
 }) {
-  const ring = accent === "blue" ? "ring-accent-blue/30" : "ring-accent-orange/30";
   return (
-    <div className={`card-border p-5 ring-1 ${ring}`}>
-      <p className="text-xs uppercase tracking-wider text-[#8b949e]">{title}</p>
-      <p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p>
-      {sub ? <p className="mt-1 text-sm text-[#8b949e]">{sub}</p> : null}
+    <section className="clay-surface p-6 sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="section-title">{title}</h2>
+          <p className="section-desc">{description}</p>
+        </div>
+        {action}
+      </div>
+      <div className="mt-8">{children}</div>
+    </section>
+  );
+}
+
+function KpiCard({ title, value, sub }: { title: string; value: string; sub?: string }) {
+  return (
+    <div className="clay-surface p-5 sm:p-6">
+      <p className="label-upper">{title}</p>
+      <p className="mt-3 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</p>
+      {sub ? <p className="mt-2 text-sm leading-snug text-slate-500">{sub}</p> : null}
     </div>
   );
 }
@@ -44,9 +60,8 @@ export default function Dashboard() {
   const [sprintInsights, setSprintInsights] = useState<SprintInsights | null>(null);
   const [slackAnalysis, setSlackAnalysis] = useState<SlackAnalysis | null>(null);
   const [lastCsvName, setLastCsvName] = useState<string | null>(null);
-  /** Count from last Jira CSV when `parsed` is true (found Status + issue rows). */
-  const [csvOpenStats, setCsvOpenStats] = useState<{
-    nonDone: number;
+  const [csvStats, setCsvStats] = useState<{
+    issueCount: number;
     parsed: boolean;
   } | null>(null);
   const [pendingCsv, setPendingCsv] = useState<string | null>(null);
@@ -58,13 +73,9 @@ export default function Dashboard() {
   const [ticketSummary, setTicketSummary] = useState("");
   const [ticketUrl, setTicketUrl] = useState("");
 
-  const manualOpenTickets = useMemo(
-    () => state.tickets.filter((t) => t.status !== "done").length,
-    [state.tickets]
-  );
-
-  const openTicketsKpi =
-    (csvOpenStats?.parsed ? csvOpenStats.nonDone : 0) + manualOpenTickets;
+  /** CSV rows (all statuses) + manual tracker rows (all statuses). */
+  const trackedTicketsKpi =
+    (csvStats?.parsed ? csvStats.issueCount : 0) + state.tickets.length;
 
   const runSprintAnalysis = useCallback(
     async (csvText: string) => {
@@ -100,8 +111,8 @@ export default function Dashboard() {
       setLastCsvName(fileName);
       setPendingCsv(text);
       setSprintInsights(null);
-      const { nonDoneCount, parsed } = countOpenIssuesFromJiraCsv(text);
-      setCsvOpenStats({ nonDone: nonDoneCount, parsed });
+      const { issueCount, parsed } = countIssuesFromJiraCsv(text);
+      setCsvStats({ issueCount, parsed });
       void runSprintAnalysis(text);
     },
     [runSprintAnalysis]
@@ -175,8 +186,9 @@ export default function Dashboard() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-[#8b949e]">
-        Loading…
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-violet-200 border-t-violet-600" />
+        <p className="text-sm text-slate-500">Loading workspace…</p>
       </div>
     );
   }
@@ -185,59 +197,62 @@ export default function Dashboard() {
     sprintInsights != null ? `${Math.round(sprintInsights.sprintHealthPercent)}%` : "—";
 
   return (
-    <div className="mx-auto max-w-[1400px] px-4 py-8">
-      <header className="border-b border-surface-border pb-6">
-        <p className="text-xs font-mono uppercase tracking-[0.2em] text-accent-blue">
-          Manager Executive Dashboard
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Operations Hub</h1>
-        <p className="mt-1 max-w-2xl text-sm text-[#8b949e]">
-          Manual export → AI analysis. No browser automation — upload CSV, paste Slack, track tickets
-          and 1:1 notes locally.
+    <div className="relative mx-auto max-w-[1200px] px-4 pb-20 pt-12 sm:px-6 lg:px-8">
+      <header className="animate-fade-in clay-surface px-6 py-10 sm:px-10">
+        <p className="text-sm font-medium text-violet-600">Manager Executive Dashboard</p>
+        <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-950 sm:text-[2.4rem] sm:leading-tight">
+          Operations Hub
+        </h1>
+        <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-slate-500">
+          Manual export → AI analysis. No browser automation — upload CSV, paste Slack, track tickets and
+          1:1 notes locally.
         </p>
       </header>
 
       {error ? (
-        <div className="mt-4 rounded-lg border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-200">
-          {error}
+        <div
+          role="alert"
+          className="mt-8 rounded-3xl border border-rose-200/80 bg-rose-50/90 px-5 py-4 text-sm text-rose-950 shadow-clay-sm backdrop-blur-sm"
+        >
+          <p className="font-medium">Something went wrong</p>
+          <p className="mt-1 break-words font-mono text-[13px] leading-relaxed text-rose-900/95">{error}</p>
         </div>
       ) : null}
 
-      <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard title="Sprint health (last run)" value={health} sub={lastCsvName ?? undefined} accent="blue" />
+      <section className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiCard title="Sprint health (last run)" value={health} sub={lastCsvName ?? undefined} />
         <KpiCard
-          title="Tracked tickets (open)"
-          value={String(openTicketsKpi)}
+          title="Tracked tickets"
+          value={String(trackedTicketsKpi)}
           sub={
             lastCsvName
-              ? csvOpenStats?.parsed === false
+              ? csvStats?.parsed === false
                 ? "No Status column in CSV — manual list only"
-                : "CSV (not Done) + manual list"
-              : "Excludes Done — upload CSV to count from export"
+                : "All statuses in CSV + manual list"
+              : "Upload CSV to count from export (all statuses)"
           }
-          accent="orange"
         />
-        <KpiCard title="Team members" value={String(state.team.length)} sub="1:1 notes" accent="blue" />
-        <KpiCard
-          title="Slack pulse"
-          value={slackAnalysis ? "Analyzed" : "—"}
-          sub="Paste & analyze"
-          accent="orange"
-        />
+        <KpiCard title="Team members" value={String(state.team.length)} sub="1:1 notes" />
+        <KpiCard title="Slack pulse" value={slackAnalysis ? "Analyzed" : "—"} sub="Paste & analyze" />
       </section>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-8">
-          <section className="card-border p-6 ring-1 ring-accent-blue/20">
-            <h2 className="text-lg font-semibold">Jira sprint analyzer</h2>
-            <p className="mt-1 text-sm text-[#8b949e]">
-              Export your board to CSV from Jira, then drop the file here.
-            </p>
-            <div className="mt-4">
-              <CsvDropZone onCsvText={onDropCsv} disabled={sprintLoading} />
-            </div>
+      <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_min(320px,100%)] lg:items-start lg:gap-10">
+        <div className="flex flex-col gap-8">
+          <SoftSection
+            title="Jira sprint analyzer"
+            description="Export your board to CSV from Jira, then drop the file here."
+            action={
+              sprintLoading ? (
+                <span className="inline-flex items-center gap-2 rounded-full bg-violet-100/80 px-3 py-1.5 text-xs font-medium text-violet-800">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-600" />
+                  Analyzing…
+                </span>
+              ) : null
+            }
+          >
+            <CsvDropZone onCsvText={onDropCsv} disabled={sprintLoading} />
             {pendingCsv && (
-              <p className="mt-3 text-xs text-[#6e7681]">
+              <p className="mt-4 text-xs text-slate-500">
                 Loaded {lastCsvName} ({pendingCsv.length.toLocaleString()} chars)
               </p>
             )}
@@ -245,38 +260,35 @@ export default function Dashboard() {
               {sprintInsights && (
                 <motion.div
                   key="sprint-insights"
-                  initial={{ opacity: 0, y: 16 }}
+                  initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  className="mt-6 space-y-4"
+                  className="mt-8 space-y-6"
                 >
-                  <div className="rounded-xl border border-accent-blue/30 bg-gradient-to-br from-accent-blue/10 to-transparent p-6 text-center md:text-left">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-accent-blue">
-                      Sprint health
-                    </p>
-                    <p className="mt-2 text-5xl font-bold tabular-nums text-[#e6edf3]">
+                  <div className="rounded-3xl bg-gradient-to-br from-sky-100/90 via-white to-violet-100/80 p-8 text-center shadow-clay-sm md:text-left">
+                    <p className="label-upper text-slate-500">Sprint health</p>
+                    <p className="mt-3 text-5xl font-semibold tabular-nums tracking-tight text-slate-950">
                       {Math.round(sprintInsights.sprintHealthPercent)}%
                     </p>
                   </div>
                   <div className="grid gap-4 md:grid-cols-2">
-                    <Insight title="Critical bottlenecks" body={sprintInsights.criticalBottlenecks} accent="orange" />
-                    <Insight title="Planning accuracy" body={sprintInsights.planningAccuracy} accent="blue" />
-                    <Insight title="Risks" body={sprintInsights.risks} accent="orange" />
-                    <Insight title="Managerial action items" body={sprintInsights.managerialActionItems} accent="blue" />
+                    <Insight title="Critical bottlenecks" body={sprintInsights.criticalBottlenecks} />
+                    <Insight title="Planning accuracy" body={sprintInsights.planningAccuracy} />
+                    <Insight title="Risks" body={sprintInsights.risks} />
+                    <Insight title="Managerial action items" body={sprintInsights.managerialActionItems} />
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
-          </section>
+          </SoftSection>
 
-          <section className="card-border p-6">
-            <h2 className="text-lg font-semibold">Slack pulse</h2>
-            <p className="mt-1 text-sm text-[#8b949e]">
-              Copy messages from Slack (web or desktop) and paste below.
-            </p>
+          <SoftSection
+            title="Slack pulse"
+            description="Copy messages from Slack (web or desktop) and paste below."
+          >
             <textarea
-              className="mt-4 min-h-[140px] w-full rounded-lg border border-surface-border bg-black/35 p-3 font-sans text-sm text-[#e6edf3] placeholder:text-[#484f58]"
+              className="input-soft min-h-[150px] w-full resize-y font-sans disabled:opacity-60"
               placeholder="Paste conversation…"
               value={slackPaste}
               onChange={(e) => setSlackPaste(e.target.value)}
@@ -286,7 +298,7 @@ export default function Dashboard() {
               type="button"
               onClick={() => void runSlackAnalysis()}
               disabled={slackLoading}
-              className="mt-3 rounded-lg bg-accent-orange/90 px-4 py-2 text-sm font-medium text-black transition hover:bg-accent-orange disabled:opacity-50"
+              className="mt-4 inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-400 to-amber-400 px-6 py-2.5 text-sm font-semibold text-white shadow-md transition hover:brightness-105 focus:outline-none focus:ring-4 focus:ring-orange-200/80 disabled:opacity-50"
             >
               {slackLoading ? "Analyzing…" : "Analyze with AI"}
             </button>
@@ -294,41 +306,38 @@ export default function Dashboard() {
               {slackAnalysis && (
                 <motion.div
                   key="slack-out"
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3 }}
-                  className="mt-6 space-y-4"
+                  transition={{ duration: 0.28 }}
+                  className="mt-8 space-y-4"
                 >
-                  <div className="rounded-lg border border-surface-border bg-black/25 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-accent-blue">Summary</p>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#c9d1d9]">
+                  <div className="clay-inset p-5">
+                    <p className="label-upper">Summary</p>
+                    <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
                       {slackAnalysis.summary}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-accent-orange/30 bg-accent-orange/5 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-accent-orange">
-                      Action items for me
-                    </p>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#c9d1d9]">
+                  <div className="rounded-2xl border border-orange-200/60 bg-orange-50/70 p-5 shadow-clay-sm">
+                    <p className="label-upper text-orange-800/90">Action items for me</p>
+                    <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
                       {slackAnalysis.actionItemsForMe}
                     </p>
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
-          </section>
+          </SoftSection>
 
-          <section className="card-border p-6">
-            <h2 className="text-lg font-semibold">Jira ticket tracker</h2>
-            <p className="mt-1 text-sm text-[#8b949e]">
-              Quick link to your dashboard — update statuses here after you work in Jira.
-            </p>
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-              <label className="flex-1 text-sm">
-                <span className="text-[#8b949e]">Personal / team dashboard URL</span>
+          <SoftSection
+            title="Jira ticket tracker"
+            description="Quick link to your dashboard — update statuses here after you work in Jira."
+          >
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <label className="min-w-0 flex-1 text-sm font-medium text-slate-600">
+                Personal / team dashboard URL
                 <input
-                  className="mt-1 w-full rounded-md border border-surface-border bg-black/30 px-3 py-2 text-sm"
+                  className="input-soft mt-2 block w-full"
                   placeholder="https://…/secure/Dashboard.jspa"
                   value={state.jiraDashboardUrl}
                   onChange={(e) => setJiraDashboardUrl(e.target.value)}
@@ -339,28 +348,28 @@ export default function Dashboard() {
                   href={state.jiraDashboardUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex shrink-0 items-center justify-center rounded-md border border-accent-blue/50 bg-accent-blue/10 px-4 py-2 text-sm font-medium text-accent-blue hover:bg-accent-blue/20"
+                  className="inline-flex shrink-0 items-center justify-center rounded-2xl border border-blue-200 bg-sky-50/90 px-5 py-2.5 text-sm font-semibold text-blue-700 shadow-sm transition hover:bg-sky-100/90"
                 >
                   Open in Jira
                 </a>
               ) : null}
             </div>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            <div className="mt-8 grid gap-3 sm:grid-cols-3">
               <input
-                className="rounded-md border border-surface-border bg-black/30 px-3 py-2 font-mono text-sm"
+                className="input-soft font-mono text-sm"
                 placeholder="PROJ-123"
                 value={ticketKey}
                 onChange={(e) => setTicketKey(e.target.value)}
               />
               <input
-                className="sm:col-span-2 rounded-md border border-surface-border bg-black/30 px-3 py-2 text-sm"
+                className="input-soft sm:col-span-2 text-sm"
                 placeholder="Short summary"
                 value={ticketSummary}
                 onChange={(e) => setTicketSummary(e.target.value)}
               />
               <input
-                className="sm:col-span-3 rounded-md border border-surface-border bg-black/30 px-3 py-2 text-sm"
+                className="input-soft sm:col-span-3 text-sm"
                 placeholder="Issue URL (optional)"
                 value={ticketUrl}
                 onChange={(e) => setTicketUrl(e.target.value)}
@@ -368,30 +377,40 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={addTicket}
-                className="rounded-md border border-surface-border bg-surface-raised px-4 py-2 text-sm hover:border-accent-blue/40"
+                className="rounded-2xl border border-slate-200 bg-white/90 px-5 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition hover:border-violet-200 hover:bg-violet-50/60"
               >
                 Add ticket
               </button>
             </div>
 
-            <ul className="mt-6 divide-y divide-surface-border">
+            <ul className="mt-8 divide-y divide-slate-200/80 rounded-3xl border border-slate-200/80 bg-white/60 shadow-inner">
               {state.tickets.length === 0 ? (
-                <li className="py-6 text-sm text-[#8b949e]">No tickets yet — add keys you care about.</li>
+                <li className="px-5 py-12 text-center text-sm text-slate-500">
+                  No tickets yet — add keys you care about.
+                </li>
               ) : (
                 state.tickets.map((t) => (
-                  <li key={t.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <span className="font-mono text-accent-blue">{t.key}</span>
-                      <p className="text-sm text-[#c9d1d9]">{t.summary}</p>
+                  <li
+                    key={t.id}
+                    className="flex flex-col gap-3 px-5 py-5 transition-colors hover:bg-white/90 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-mono text-sm font-semibold text-blue-600">{t.key}</span>
+                      <p className="mt-0.5 text-sm text-slate-700">{t.summary}</p>
                       {t.url ? (
-                        <a href={t.url} target="_blank" rel="noreferrer" className="text-xs text-accent-orange hover:underline">
+                        <a
+                          href={t.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-block text-xs font-medium text-violet-600 underline-offset-2 hover:underline"
+                        >
                           Open issue
                         </a>
                       ) : null}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       <select
-                        className="rounded-md border border-surface-border bg-black/30 px-2 py-1.5 text-sm"
+                        className="input-soft py-2 text-sm"
                         value={t.status}
                         onChange={(e) =>
                           updateTicket(t.id, { status: e.target.value as TicketStatus })
@@ -406,7 +425,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => removeTicket(t.id)}
-                        className="text-xs text-red-400 hover:underline"
+                        className="rounded-xl px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
                       >
                         Remove
                       </button>
@@ -415,18 +434,17 @@ export default function Dashboard() {
                 ))
               )}
             </ul>
-          </section>
+          </SoftSection>
         </div>
 
-        <aside className="space-y-4">
-          <div className="card-border p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-[#8b949e]">
-              Team & 1:1 notes
-            </h2>
-            <p className="mt-2 text-xs text-[#6e7681]">Stored in this browser (localStorage).</p>
-            <div className="mt-4 flex gap-2">
+        <aside className="lg:sticky lg:top-10">
+          <SoftSection
+            title="Team & 1:1 notes"
+            description="Stored in this browser (localStorage)."
+          >
+            <div className="flex gap-2">
               <input
-                className="flex-1 rounded-md border border-surface-border bg-black/30 px-3 py-2 text-sm"
+                className="input-soft min-w-0 flex-1 text-sm"
                 placeholder="New member"
                 value={newMemberName}
                 onChange={(e) => setNewMemberName(e.target.value)}
@@ -435,17 +453,17 @@ export default function Dashboard() {
               <button
                 type="button"
                 onClick={addMember}
-                className="rounded-md border border-accent-orange/50 bg-accent-orange/10 px-3 py-2 text-sm text-accent-orange"
+                className="shrink-0 rounded-2xl border border-orange-200/80 bg-orange-50/90 px-4 py-2.5 text-sm font-semibold text-orange-800 shadow-sm transition hover:bg-orange-100/90"
               >
                 Add
               </button>
             </div>
-            <ul className="mt-4 space-y-4">
+            <ul className="mt-6 max-h-[min(60vh,520px)] space-y-4 overflow-y-auto pr-1">
               {state.team.map((m: TeamMember) => (
-                <li key={m.id}>
-                  <p className="font-medium">{m.name}</p>
+                <li key={m.id} className="clay-inset p-4">
+                  <p className="font-semibold text-slate-900">{m.name}</p>
                   <textarea
-                    className="mt-2 min-h-[72px] w-full resize-y rounded-md border border-surface-border bg-black/30 p-2 text-sm text-[#c9d1d9]"
+                    className="input-soft mt-3 min-h-[88px] w-full resize-y text-sm"
                     placeholder="Notes for next 1:1…"
                     value={m.notesForNext}
                     onChange={(e) => updateMemberNotes(m.id, e.target.value)}
@@ -453,33 +471,18 @@ export default function Dashboard() {
                 </li>
               ))}
             </ul>
-          </div>
+          </SoftSection>
         </aside>
       </div>
     </div>
   );
 }
 
-function Insight({
-  title,
-  body,
-  accent,
-}: {
-  title: string;
-  body: string;
-  accent: "blue" | "orange";
-}) {
-  const border = accent === "blue" ? "border-accent-blue/25" : "border-accent-orange/25";
+function Insight({ title, body }: { title: string; body: string }) {
   return (
-    <div className={`rounded-lg border ${border} bg-black/25 p-4`}>
-      <p
-        className={`text-xs font-semibold uppercase tracking-wide ${
-          accent === "blue" ? "text-accent-blue" : "text-accent-orange"
-        }`}
-      >
-        {title}
-      </p>
-      <p className="mt-2 text-sm leading-relaxed text-[#c9d1d9]">{body}</p>
+    <div className="rounded-3xl border border-violet-200/40 bg-violet-50/40 p-5 shadow-clay-sm backdrop-blur-sm">
+      <p className="label-upper text-violet-700/90">{title}</p>
+      <p className="mt-3 text-sm leading-relaxed text-slate-700">{body}</p>
     </div>
   );
 }
